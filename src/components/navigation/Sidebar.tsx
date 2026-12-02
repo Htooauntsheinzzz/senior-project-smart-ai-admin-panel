@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
-import { navigation } from '../../data/navigation'
+import { visibleNavigation } from '../../data/navigation'
+import { useAuth } from '../../hooks/useAuth'
+import { roleLabel } from '../../utils/permissions'
 
 type Props = {
   compact: boolean
@@ -14,6 +16,11 @@ const focus = 'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus
 
 export default function Sidebar({ compact, onToggleCompact, onClose, onUnavailable }: Props) {
   const pathname = useLocation().pathname
+  const { user } = useAuth()
+  // Spec 47: only the entries the signed-in user can open.
+  const navigation = visibleNavigation(user)
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Admin User'
+  const role = roleLabel(user)
   // Groups start collapsed and open on click; only the group holding the
   // current page opens automatically so the active link stays visible.
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
@@ -82,9 +89,9 @@ export default function Sidebar({ compact, onToggleCompact, onClose, onUnavailab
         </ul>
       </nav>
       <div className="shrink-0 border-t border-[#e5e8f0] p-3">
-        <div title={compact ? 'Admin User — Super Administrator' : undefined} className={`flex items-center gap-2.5 rounded-xl bg-[#f7f8fc] ${compact ? 'justify-center py-2' : 'p-2.5'}`}>
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#273238] text-[13px] font-semibold text-white">A</span>
-          <div className={compact ? 'sr-only' : ''}><p className="font-display text-[12px] font-semibold text-[#273238]">Admin User</p><p className="mt-0.5 text-[10px] text-[#9ca3af]">Super Administrator</p></div>
+        <div title={compact ? `${name} — ${role}` : undefined} className={`flex items-center gap-2.5 rounded-xl bg-[#f7f8fc] ${compact ? 'justify-center py-2' : 'p-2.5'}`}>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#273238] text-[13px] font-semibold text-white">{name.charAt(0).toUpperCase()}</span>
+          <div className={compact ? 'sr-only' : ''}><p className="font-display text-[12px] font-semibold text-[#273238]">{name}</p><p className="mt-0.5 text-[10px] text-[#9ca3af]">{role}</p></div>
         </div>
       </div>
     </>

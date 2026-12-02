@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Activity, BarChart3, Bell, BookOpen, Bot, Building2, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings, Users } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { announcements, classes } from '../../data/dashboard'
+import { useAuth } from '../../hooks/useAuth'
+import { roleLabel } from '../../utils/permissions'
 
 type Props = {
   onOpenNavigation: () => void
@@ -16,6 +18,9 @@ const control = 'rounded-lg p-2 text-[#68728a] hover:bg-[#f7f8fc] focus-visible:
 
 export default function TopNav({ onOpenNavigation, navigationOpen, navigationTrigger, onLogout, isLoggingOut, email }: Props) {
   const pathname = useLocation().pathname
+  // Spec 47: the signed-in user's name and role instead of a fixed text.
+  const { user } = useAuth()
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Admin User'
   const isUserManagement = pathname.startsWith('/admin/users')
   const isReports = pathname.startsWith('/admin/reports')
   const isTestKnowledge = pathname.startsWith('/admin/test-ai-knowledge')
@@ -87,7 +92,7 @@ export default function TopNav({ onOpenNavigation, navigationOpen, navigationTri
     {open && <div ref={panel} id="topnav-panel" className={`absolute top-full z-40 mt-2 max-h-[60dvh] w-[min(360px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-[#e5e8f0] bg-white p-4 text-xs text-[#68728a] shadow-xl ${open === 'search' ? 'left-4 sm:left-7' : 'right-4 sm:right-7'}`}>
       {open === 'search' && <><h2 className="font-display font-bold text-[#17213c]">Search sample dashboard data</h2><p className="mt-2 text-[11px] leading-5">Demo search covers the displayed courses, rooms, and announcements. Student search is not connected.</p><div role="status" className="mt-3">{!query.trim() ? 'Enter a course, room, or announcement to search.' : !results.length ? 'No matching sample records found.' : <ul className="divide-y divide-[#e5e8f0]">{results.map(result => <li key={result} className="py-2 leading-5">{result}</li>)}</ul>}</div></>}
       {open === 'notifications' && <><h2 className="font-display font-bold text-[#17213c]">Notifications</h2><p className="mt-3 leading-5">Demo preview — no live notification feed is connected.</p><p className="mt-2 leading-5">Recent sample notices are listed in Recent Announcements below.</p></>}
-      {open === 'account' && <><h2 className="font-display font-bold text-[#17213c]">Admin User</h2><p className="mt-1">Super Administrator</p>{email && <p className="mt-2 break-all">{email}</p>}<button type="button" disabled={isLoggingOut} onClick={onLogout} className="mt-4 flex w-full items-center gap-2 rounded-xl bg-[#273238] px-3 py-2.5 text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"><LogOut size={14} />{isLoggingOut ? 'Signing out...' : 'Logout'}</button></>}
+      {open === 'account' && <><h2 className="font-display font-bold text-[#17213c]">{name}</h2><p className="mt-1">{roleLabel(user)}</p>{email && <p className="mt-2 break-all">{email}</p>}<button type="button" disabled={isLoggingOut} onClick={onLogout} className="mt-4 flex w-full items-center gap-2 rounded-xl bg-[#273238] px-3 py-2.5 text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"><LogOut size={14} />{isLoggingOut ? 'Signing out...' : 'Logout'}</button></>}
     </div>}
   </header>
 }
