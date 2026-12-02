@@ -39,3 +39,10 @@ export async function googleSignIn(idToken) {
   const response = await apiClient.post('/auth/google', { idToken })
   return response.data
 }
+
+// Spec 47: the current user with the roles and permissions of now (after a
+// role change on the Roles & Permissions page).
+export async function me() {
+  const response = await apiClient.get('/auth/me')
+  return response.data
+}

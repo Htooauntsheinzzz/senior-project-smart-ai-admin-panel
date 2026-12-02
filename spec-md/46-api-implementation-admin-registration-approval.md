@@ -98,3 +98,23 @@ For a `PENDING_*` account the Account Status select holds only the current statu
 | Confirm before approving | Yes, with the role | The approval sends a mail that cannot be taken back; the confirm shows the role the person gets. |
 | Waiting count | On Admin Users only | The backend has no count endpoint; the list call with `size=1` gives it. No menu badge. |
 | Google registration on `/register` | "Registration received" card, not a red error | The person did everything right. |
+
+## 8. Admin Users for a role that may not manage users (2026-11-17)
+
+### 8.1 Request
+
+Hsu, 2026-11-17: after signing in with Google, Admin Users showed no users. Cause: the Google account had been approved with the role Admin, and `GET /api/v1/admin/users` is for a Super Admin only, so it answered `403 ACCESS_DENIED`. The page then showed an empty table with the counts at 0 and the general text "You do not have permission to perform this action.", which reads like "there are no users". The data was fine.
+
+### 8.2 Change
+
+- `src/utils/apiError.ts`: `isAccessDenied(error)` is true only for `403` with the code `ACCESS_DENIED` (not for `PASSWORD_CHANGE_REQUIRED`).
+- `src/components/users/AdminUsersContent.tsx`: when the list answers `ACCESS_DENIED`, the Admin Users tab shows only a notice (`role="status"`): heading "Only a Super Admin can manage admin users", text "Your role cannot see or change admin accounts. Ask a Super Admin if you need access." The waiting banner, filters, table and the **Export** and **Add Admin User** buttons are not shown. Every other error stays as before (text and **Retry**).
+- Not changed here: who may open Admin Users, the menu, and the routes. Those follow the dynamic roles and permissions work (admin web spec 47, backend spec file 63).
+
+### 8.3 Default role of a self-registration
+
+Backend D90: a new form or Google registration now gets the role **Academic Admin** (was Admin). The admin web needs no change for it: the details, the Edit form and the Approve confirmation show the role the account has ("They can sign in as Academic Admin…").
+
+### 8.4 Tests
+
+`tests/admin-registration-approval.test.cjs`: `isAccessDenied` is true only for `403 ACCESS_DENIED`.

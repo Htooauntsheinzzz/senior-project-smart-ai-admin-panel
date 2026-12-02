@@ -1,11 +1,5 @@
-// Role options follow the V6 seed migration insert order (SUPER_ADMIN=1,
-// ADMIN=2, ACADEMIC_ADMIN=3). The backend exposes no roles lookup endpoint,
-// so these IDs cannot be loaded from an API.
-export const adminRoles = [
-  { id: 1, code: 'SUPER_ADMIN', name: 'Super Admin' },
-  { id: 2, code: 'ADMIN', name: 'Admin' },
-  { id: 3, code: 'ACADEMIC_ADMIN', name: 'Academic Admin' },
-] as const
+// Spec 47: the role options come from GET /users/roles (services/roleService.ts);
+// the fixed list of the three seeded roles is gone, roles are dynamic.
 
 // Exact accountStatus values accepted by the backend contract.
 export const accountStatuses = [

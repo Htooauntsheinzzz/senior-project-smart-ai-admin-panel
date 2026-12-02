@@ -21,6 +21,7 @@ import AddCourseContent from '../components/courses/AddCourseContent'
 import SectionsPage from '../pages/sections/SectionsPage'
 import EnrollmentsPage from '../pages/enrollments/EnrollmentsPage'
 import ProtectedRoute from './ProtectedRoute'
+import RequirePermission from './RequirePermission'
 import AssignmentsPage from '../pages/assignments/AssignmentsPage'
 import ExamsPage from '../pages/exams/ExamsPage'
 import CampusSetupPage from '../pages/campus/CampusSetupPage'
@@ -70,49 +71,51 @@ export default function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/admin" element={<ProtectedRoute />}>
-        <Route index element={<Navigate replace to="dashboard" />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="users" element={<AdminUsersPage />}>
-          <Route index element={<AdminUsersContent />} />
-          <Route path="new" element={<AddAdminUserContent />} />
-          <Route path="create" element={<AddAdminUserContent />} />
-          <Route path=":id" element={<AdminUsersContent />} />
-          <Route path=":id/edit" element={<AddAdminUserContent />} />
-        </Route>
-        <Route path="students" element={<StudentsPage />} />
-        <Route path="assignments" element={<AssignmentsPage />} />
-        <Route path="exams" element={<ExamsPage />} />
-        <Route path="campus-setup" element={<CampusSetupPage />} />
-        <Route path="campus-map" element={<CampusMapPage />} />
-        <Route path="buildings" element={<BuildingsPage />} />
-        <Route path="rooms" element={<RoomsPage />} />
-        <Route path="campus-places" element={<CampusPlacesPage />} />
-        <Route path="navigation-routes" element={<NavigationRoutesPage />} />
-        <Route path="announcements" element={<AnnouncementsPage />} />
-        <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="reminders" element={<RemindersPage />} />
-        <Route path="university-settings" element={<UniversitySettingsPage />} />
-        <Route path="audit-logs" element={<AuditLogsPage />} />
-        <Route path="test-ai-knowledge" element={<TestKnowledgePage />} />
-        <Route path="ai-knowledge-base" element={<KnowledgeBasePage />} />
-        <Route path="ai-assistant" element={<AiAssistantPage />} />
-        <Route path="chat-history" element={<ChatHistoryPage />} />
-        <Route path="ai-feedback" element={<AiFeedbackPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="timetable" element={<TimetablePage />} />
-        <Route path="academic-terms" element={<AcademicTermsPage />} />
-        <Route path="semesters" element={<AcademicManagementPage />} />
-        <Route path="lectures" element={<LecturersPage />} />
-        <Route path="lecturers" element={<Navigate replace to="/admin/lectures" />} />
-        <Route path="faculties" element={<FacultiesPage />} />
-        <Route path="departments" element={<DepartmentsPage />} />
-        <Route path="programs" element={<ProgramsPage />} />
-        <Route path="sections" element={<SectionsPage />} />
-        <Route path="enrollments" element={<EnrollmentsPage />} />
-        <Route path="courses" element={<CoursesPage />}>
-          <Route index element={<CoursesContent />} />
-          <Route path="new" element={<AddCourseContent />} />
-          <Route path=":id/edit" element={<AddCourseContent />} />
+        <Route element={<RequirePermission />}>
+          <Route index element={<Navigate replace to="dashboard" />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="users" element={<AdminUsersPage />}>
+            <Route index element={<AdminUsersContent />} />
+            <Route path="new" element={<AddAdminUserContent />} />
+            <Route path="create" element={<AddAdminUserContent />} />
+            <Route path=":id" element={<AdminUsersContent />} />
+            <Route path=":id/edit" element={<AddAdminUserContent />} />
+          </Route>
+          <Route path="students" element={<StudentsPage />} />
+          <Route path="assignments" element={<AssignmentsPage />} />
+          <Route path="exams" element={<ExamsPage />} />
+          <Route path="campus-setup" element={<CampusSetupPage />} />
+          <Route path="campus-map" element={<CampusMapPage />} />
+          <Route path="buildings" element={<BuildingsPage />} />
+          <Route path="rooms" element={<RoomsPage />} />
+          <Route path="campus-places" element={<CampusPlacesPage />} />
+          <Route path="navigation-routes" element={<NavigationRoutesPage />} />
+          <Route path="announcements" element={<AnnouncementsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="reminders" element={<RemindersPage />} />
+          <Route path="university-settings" element={<UniversitySettingsPage />} />
+          <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="test-ai-knowledge" element={<TestKnowledgePage />} />
+          <Route path="ai-knowledge-base" element={<KnowledgeBasePage />} />
+          <Route path="ai-assistant" element={<AiAssistantPage />} />
+          <Route path="chat-history" element={<ChatHistoryPage />} />
+          <Route path="ai-feedback" element={<AiFeedbackPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="timetable" element={<TimetablePage />} />
+          <Route path="academic-terms" element={<AcademicTermsPage />} />
+          <Route path="semesters" element={<AcademicManagementPage />} />
+          <Route path="lectures" element={<LecturersPage />} />
+          <Route path="lecturers" element={<Navigate replace to="/admin/lectures" />} />
+          <Route path="faculties" element={<FacultiesPage />} />
+          <Route path="departments" element={<DepartmentsPage />} />
+          <Route path="programs" element={<ProgramsPage />} />
+          <Route path="sections" element={<SectionsPage />} />
+          <Route path="enrollments" element={<EnrollmentsPage />} />
+          <Route path="courses" element={<CoursesPage />}>
+            <Route index element={<CoursesContent />} />
+            <Route path="new" element={<AddCourseContent />} />
+            <Route path=":id/edit" element={<AddCourseContent />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate replace to="/" />} />

@@ -7,6 +7,7 @@ import {
   setTokenSession,
 } from '../utils/tokenStorage'
 import { AuthContext } from './authContext'
+import { hasAnyPermission as anyPermission, hasPermission as permission } from '../utils/permissions'
 
 function normalizeSession(tokenResponse, remember) {
   return {
@@ -116,12 +117,26 @@ export function AuthProvider({ children }) {
     }
   }, [clearAuthentication])
 
+  // Spec 47: reloads the signed-in user (roles and permissions) without a new
+  // sign-in. The tokens stay as they are.
+  const refreshUser = useCallback(async () => {
+    const user = await authService.me()
+    setSession(previous => (previous ? { ...previous, user } : previous))
+    return user
+  }, [])
+
+  const user = session?.user || null
+
   const value = {
-    user: session?.user || null,
+    user,
     accessToken: session?.accessToken || null,
     isAuthenticated: Boolean(session?.accessToken),
     isAuthLoading,
     forcePasswordChange: Boolean(session?.forcePasswordChange),
+    permissions: Array.isArray(user?.permissions) ? user.permissions : [],
+    hasPermission: code => permission(user, code),
+    hasAnyPermission: codes => anyPermission(user, codes),
+    refreshUser,
     login,
     loginWithGoogle,
     logout,

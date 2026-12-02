@@ -104,3 +104,10 @@ test('the decision errors of the backend become fixed texts', () => {
   assert.equal(apiErrorMessage(failure(403, 'ACCESS_DENIED'), 'fallback'), 'You do not have permission to perform this action.')
   assert.equal(apiErrorMessage(failure(500, 'INTERNAL_ERROR'), 'fallback'), 'fallback')
 })
+
+test('Admin Users tells a role without access apart from other refusals (spec 46, section 8)', () => {
+  const { isAccessDenied } = harness()('src/utils/apiError.ts')
+  assert.equal(isAccessDenied(failure(403, 'ACCESS_DENIED')), true)
+  for (const other of [failure(403, 'PASSWORD_CHANGE_REQUIRED'), failure(403, 'FORBIDDEN'), failure(401, 'ACCESS_DENIED'), failure(409, 'REGISTRATION_NOT_PENDING'), { request: {} }, new Error('x'), null])
+    assert.equal(isAccessDenied(other), false)
+})

@@ -4,6 +4,28 @@
 
 This document records implementation changes and technical decisions for the Smart AI Admin Web frontend.
 
+## 2026-11-17 - Dynamic roles and permissions: menu, pages and buttons by permission; Roles & Permissions tab (spec 47)
+
+- Requested: Hsu: three roles (Super Admin = system admin, Admin = every permission, Academic Admin = academic management and student features, may see user management data but not change it); roles and permissions as data with CRUD, managed by Super Admin and Admin. Backend: spec file 63, decision D91 (backend folder).
+- Spec, written first: `47-api-implementation-roles-and-permissions.md`.
+- Change:
+  - Permissions: the backend sends `user.permissions` at login, refresh, Google sign-in and `/auth/me`. `utils/permissions.ts` checks them (a Super Admin passes every check). `AuthContext` exposes `permissions`, `hasPermission`, `hasAnyPermission` and `refreshUser()`.
+  - Menu and pages: each destination in `data/navigation.ts` names its permissions; the sidebar hides what the user cannot open (and a group with nothing left), and every `/admin` route is wrapped in `RequirePermission`, which shows "You do not have access to this page" with a link to the Dashboard (the URL stays). Pages without backend data (Dashboard, Communication, Reports, Settings) stay open.
+  - The menu footer and the account panel show the signed-in name and role (they showed a fixed name).
+  - Admin Users: tabs by permission (Admin Users with `USER_*`, Roles & Permissions with `ROLE_*`); Add Admin User, Edit and Delete need `USER_MANAGE`; Approve and Reject need `USER_APPROVE`. The role select and the role filter load the roles from `GET /users/roles` (the fixed `adminRoles` list is removed); Super Admin is offered only to a Super Admin.
+  - Roles & Permissions tab (was "Not available right now"): a Roles table (System badge, users, "n of 39" or "All") and a Permissions list grouped by module, with add, edit and delete drawers. The role drawer locks the permissions the user does not hold, warns about the user's own role, shows the Super Admin role read-only and keeps a system role active. Error codes have fixed texts in `utils/apiError.ts`.
+- Choices the request did not give and changes from the first draft of spec 47: `permissions.ts` instead of `.js` (imported by TSX pages, no `allowJs`); `getAssignableRoles` lives in `roleService.ts`, `userService.js` is unchanged; Test AI Knowledge needs `ASSISTANT_USE` (it calls `/assistant/knowledge-test`), not `KNOWLEDGE_*`; the spec 46 notice for a `403` on Admin Users now says "Your role cannot see admin users ... Ask a Super Admin or an Admin". Other pages do not hide their write buttons yet; the backend answers `403` there.
+- Existing code touched: `AuthContext.jsx`, `authService.js` (`me`), `data/navigation.ts`, `Sidebar.tsx`, `TopNav.tsx`, `AppRoutes.jsx`, `AdminUsersContent.tsx`, `AddAdminUserContent.tsx`, `types/adminUser.ts`, `utils/apiError.ts`. New: `services/roleService.ts`, `types/role.ts`, `utils/permissions.ts`, `utils/roles.ts`, `hooks/useAuth.d.ts`, `components/users/RolesPermissionsContent.tsx`, `RoleDrawer.tsx`, `PermissionDrawer.tsx`, `components/ui/NoAccess.tsx`, `pages/errors/NoAccessPage.jsx`, `routes/RequirePermission.jsx`. No package was added.
+- Tests: new `tests/roles-permissions.test.cjs` (6); 123 tests in all. A browser run against the backend in the cloud container passed: Academic Admin sees only its menu entries and the Admin Users tab without Add; Super Admin sees the roles (33 of 39, 39 of 39, All), adds a role and a permission, and the new role appears in the user form; Admin editing its own role sees the warning; the Super Admin role opens read-only.
+
+## 2026-11-17 - Admin Users explains a role without access; self-registrations start as Academic Admin (spec 46, section 8)
+
+- Requested: Hsu: after a Google sign-in, Admin Users showed no users. Cause: that account had the role Admin, and the Admin Users API is for a Super Admin only (`403 ACCESS_DENIED`), so the page showed an empty table. Hsu also asked that form and Google registrations start as Academic Admin (backend D90; no admin web change needed for it).
+- Spec, written first: section 8 of `46-api-implementation-admin-registration-approval.md`.
+- Change: `utils/apiError.ts` (`isAccessDenied`), `components/users/AdminUsersContent.tsx` (notice "Only a Super Admin can manage admin users" instead of the empty table; Export and Add Admin User hidden in that case).
+- Not changed: menu, routes and which roles may open Admin Users (dynamic roles and permissions work, spec 47).
+- Tests: one new test in `tests/admin-registration-approval.test.cjs`.
+
 ## 2026-11-17 - Admin self-registration waits for a Super Admin's approval (spec 46)
 
 - Requested: Hsu: staff and students share the `@rsu.ac.th` domain; Hsu chose the approval step and a mail to the person when the admin team approves the account. Backend: spec file 62, decision D87 (backend folder).

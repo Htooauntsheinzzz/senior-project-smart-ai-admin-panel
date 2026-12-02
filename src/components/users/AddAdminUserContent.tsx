@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { adminRoles, isRegistrationStatus } from '../../types/adminUser'
+import { isRegistrationStatus } from '../../types/adminUser'
+import type { AssignableRole } from '../../types/role'
+import { getAssignableRoles } from '../../services/roleService'
+import { useAuth } from '../../hooks/useAuth'
+import { isSuperAdmin } from '../../utils/permissions'
 import { accountStatusChoices, buildCreatePayload, buildUpdatePayload, emptyAdminForm, validateAdminForm, type AdminFormErrors, type AdminFormValues } from '../../utils/addAdminUser'
 import { adminUserFieldErrors, apiErrorMessage } from '../../utils/apiError'
 import { createUser, getUserById, isValidUserId, updateUser } from '../../services/userService'
@@ -30,10 +34,21 @@ export default function AddAdminUserContent() {
   const [existingRole, setExistingRole] = useState<{ id: number; name: string } | null>(null)
   const [loadedId, setLoadedId] = useState<number | null>(null)
   const [loadError, setLoadError] = useState('')
+  // Spec 47, section 5.2: roles from the backend; Super Admin only for a Super Admin.
+  const { user } = useAuth()
+  const [roles, setRoles] = useState<AssignableRole[]>([])
   const submitting = useRef(false)
   const form = useRef<HTMLFormElement>(null)
   const initial = useRef<AdminFormValues>({ ...emptyAdminForm })
   const dirty = Object.keys(emptyAdminForm).some(key => value[key as keyof AdminFormValues] !== initial.current[key as keyof AdminFormValues])
+
+  useEffect(() => {
+    let cancelled = false
+    getAssignableRoles().then(list => { if (!cancelled) setRoles(list) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [])
+
+  const offeredRoles = roles.filter(role => role.code !== 'SUPER_ADMIN' || isSuperAdmin(user))
 
   useEffect(() => {
     setLoadedId(null)
@@ -164,7 +179,7 @@ export default function AddAdminUserContent() {
             {field('departmentId', 'Department', 'No department', { optional: true, choices: initial.current.departmentId ? [{ value: initial.current.departmentId, label: `Department ID ${initial.current.departmentId}` }] : [] })}
             {/* Spec 46 section 4.4: a waiting registration keeps its status until the Super Admin approves or rejects it. */}
             {field('accountStatus', 'Account Status', '', { choices: accountStatusChoices(initial.current.accountStatus), optional: true, ...(editId != null && isRegistrationStatus(initial.current.accountStatus) ? { disabled: true, hint: 'Approve or reject this registration in the user details.' } : {}) })}
-            {field('roleId', 'Role', 'Select a role', { choices: [...adminRoles, ...(existingRole && !adminRoles.some(role => role.id === existingRole.id) ? [existingRole] : [])].map(role => ({ value: String(role.id), label: role.name })), full: true })}
+            {field('roleId', 'Role', 'Select a role', { choices: [...offeredRoles, ...(existingRole && !offeredRoles.some(role => role.id === existingRole.id) ? [existingRole] : [])].map(role => ({ value: String(role.id), label: role.name })), full: true })}
           </FormSection>
           {editId == null && <FormSection title="Security" description="Set a temporary password and choose whether to require a change on first login.">
             {field('temporaryPassword', 'Temporary Password', 'Min. 15 characters')}
