@@ -4,6 +4,49 @@
 
 This document records implementation changes and technical decisions for the Smart AI Admin Web frontend.
 
+## 2026-12-11 - Grading schemes: GPA method (backend D99)
+
+- Requested: Hsu added `gpaMethod` to grading schemes in the backend (D99, V65: `CREDIT_WEIGHTED` default, or `SUBJECT_AVERAGE`; create and update both accept it, a missing value keeps the default or the current method) and asked for the admin panel side. The mobile app needs nothing (it shows the CGPA the backend calculates).
+- Change:
+  - `types/enrollmentPlanning.ts`: `GPA_METHODS`, `GpaMethod`; `GradingScheme.gpaMethod`; `SchemeDraft.gpaMethod`.
+  - `services/academicResultService.ts` `mapScheme` reads `gpaMethod`; a response without it maps to `CREDIT_WEIGHTED` (what the backend used before D99).
+  - `utils/enrollmentPlanning.ts`: labels "Average per subject" (`SUBJECT_AVERAGE`) and "Weighted by credits" (`CREDIT_WEIGHTED`) with a one-line explanation; `schemeDraftOf` fills the current method so editing shows it; `schemeCreatePayload` and `schemeUpdatePayload` send `gpaMethod`.
+  - `GradingSchemeForm.tsx`: required **GPA Method** dropdown next to Retake Policy (Scheme Code and Scheme Name now take full rows so the two dropdowns sit side by side). The hint under it explains the chosen method.
+  - `GradingSchemesContent.tsx`: new **GPA Method** column in the list and a "GPA method" row in the scheme details.
+- Decisions:
+  - A new scheme starts with no method and must choose one ("Choose how the GPA is calculated."), so nobody saves the wrong method by accident. Editing always starts from the saved method.
+  - The method cannot change on a scheme that finalized results use, because such a scheme is not editable (same rule as the grade points).
+- Tests: `tests/enrollment-planning.test.cjs` checks the required method, both payloads, the response mapping with and without `gpaMethod`, and that editing shows the current method. 134 tests pass; tsc and eslint clean; vite build passes in the cloud container; checked in Chrome with mocked responses, not against the live backend.
+
+## 2026-12-11 - Student academic standing: intake, graduation and credits (backend D98)
+
+- Requested: Hsu changed the backend (D98, V64: `students.intake_semester_id`, `academic_status`, `graduated_at`; current semester read from the academic terms) and asked to connect it: an Academic standing panel in Student Details, an Intake column and Graduated badge in the student table, and a relabelled Semester field on the student form. Frontend only.
+- Change:
+  - `studentService.ts`: `getAcademicStanding` (GET `/students/{id}/academic-standing`), `updateAcademicStanding` (PUT, body `{intakeSemesterId, academicStatus}`), `mapStanding` (credits accepted as numbers or numeric strings, since they are BigDecimal), `standingPayload`. `StudentRecord` gained `intakeSemesterId`, `intakeSemesterNameEn`, `academicStatus`, `graduatedAt`.
+  - New `components/students/StudentAcademicStandingPanel.tsx`, shown in Student Details above the Curriculum version panel: intake semester, current semester with where it came from (academic terms, student form fallback, or unknown), study year (with a note when the stored value is shown because nothing can be calculated), status (Studying / Graduated with the date) and credits earned / remaining / verified total with the progress status and, when unconfirmed, the reason from `credits.status` or `earnedStatus`.
+  - With STUDENT_MANAGE only: an intake dropdown (all semesters plus "Not set") that saves on change, and **Mark as graduated** / **Undo**. The PUT replaces both values, so each control sends the other value unchanged. After a change the student table reloads.
+  - Student table: the Semester column is now **Intake** (`intakeSemesterNameEn`), and the Status cell shows a purple **Graduated** badge when `academicStatus` is GRADUATED. The CSV export adds `intakeSemesterNameEn` and `academicStatus` columns.
+  - Student form and details: the Semester field is labelled "Semester (only used when no term is active)", with a hint that it does not need updating each term (new students get it as their intake, or the current semester when empty).
+- Decisions:
+  - No confirm dialog on Mark as graduated: it is undone with one click (Undo), as Hsu described. Undo clears `graduatedAt`; graduating again records a new date.
+  - Success shows as green text inside the panel, like the Curriculum version panel next to it, because the Student Details modal stays open.
+  - The "All semesters" filter still filters by the form semester (`semesterId`): the list API has no intake filter.
+- Tests: `tests/students.test.cjs` adds three tests (standing GET mapping, PUT always sends both values and rejects bad input, list rows keep intake and status). 134 tests pass; tsc and eslint clean; vite build passes in the cloud container. Checked in Chrome against mocked API responses (dropdown and both buttons send the expected PUT bodies); not run against the live backend.
+
+## 2026-12-11 - AI enrollment planning: Grading Schemes, Course Results, Curriculum Versions, Planning Rules and the student's curriculum (spec 48)
+
+- Requested: Hsu: "enrollment plan with AI is missing parts", implement the plan `48-enrollment-planwith-ai-features-impl.md` (already in spec-md, same content as the upload). Frontend only; the backend endpoints (backend spec file 65, D92/D94) already existed. No admin screen used them before this change.
+- Change:
+  - New sidebar group **Enrollment Planning** (after Timetable): Grading Schemes `/admin/grading-schemes` and Course Results `/admin/course-results` (ACADEMIC_RESULT_VIEW or _MANAGE), Curriculum Versions `/admin/curriculums` (CURRICULUM_VIEW or _MANAGE). Planning Rules `/admin/curriculums/:id/planning` inherits the Curriculum Versions permissions through `pagePermissions`. Write buttons are hidden without the _MANAGE permission; the backend still checks every call.
+  - **Grading Schemes**: list (client-paged, 10 rows), add/edit drawer with the seven approved grades A, B+, B, C+, C, D, F in order (points 0.00–4.00, two decimals, 0 kept as 0; GPA grade needs points; credit needs a pass), retake policy select with "Not set" shown explicitly, details modal with the server's activation issues, Activate confirm (names the scheme that will be retired), Set retake policy modal (the one change a scheme in use accepts). Edit is offered only when `editable`.
+  - **Course Results**: server-paged list (zero-based page, size 10, only studentId/semesterId/status filters; no search or sort is sent). Enter Result drawer: student search → the student's enrollments (course, semester, section; only ACTIVE and WITHDRAWN selectable) → GET by enrollmentId first and open the existing result instead of creating a second one (also after a 409 duplicate) → grade of the active scheme (link to Grading Schemes when none is active) → saved as DRAFT. Finalize is a separate confirm naming student, course and grade; the toast shows status, grade point and credits attempted. Correct grade (finalized only) needs a reason of 1–500 characters; the table keeps the old grade until the server accepts it.
+  - **Curriculum Versions**: server-paged list (program, status, search) with status and document count; add/edit drawer (edit sends no programId; dates YYYY-MM-DD; academic year YYYY-YYYY); Activate confirm shows which active version will be archived; Archive confirm; Open planning rules per row.
+  - **Planning Rules** page: status panel (source document, file name and revision, processing status, eligibility, rule-set revision/origin, imported/reviewed/published times, the separate `serving` flag); polls every 5 s while SOURCE_PROCESSING or IMPORT_PENDING and stops on navigation; SOURCE_FAILED links to the AI Knowledge Base. **Curriculum documents** panel: linked documents (paged), Upload document (the Knowledge Base upload drawer, now with an optional curriculumVersionId), Link existing document (only university-wide documents; GET the document, confirm, PUT its full current metadata with curriculumVersionId and null programId/departmentId), Use as planning source (PUT planning-source). Editor for credit limits, requirement groups with courses and prerequisite rules, each with source page and section; printed codes that match no course stay as printed and show "Unresolved" until a known course code is typed (course codes are suggested from the course directory). Validation panel lists every issue with severity, message, field and source location; ERROR blocks Publish. Save draft sends the revision it was loaded from; Publish needs a saved draft without errors, then reloads the rules and says whether the planner serves them. A stale revision keeps the local edits and offers "Keep my edits" (save over the latest revision) or "Load latest rules".
+  - **Students › Details**: new "Curriculum version" section: assigned version, academic year and date, or Unassigned; Assign / Change version (all versions of the student's program, active and archived, with status) and Clear, replacement and clearing confirmed; on CURRICULUM_PROGRAM_MISMATCH the student and the versions are reloaded.
+- Choices the plan did not give: the sidebar group name "Enrollment Planning"; lists use 10 rows per page (project rule) instead of the plan's `size=20`; the add-scheme form pre-ticks GPA/credit/passing (F: GPA only) but leaves every point empty; backend `VALIDATION_ERROR` and `GRADING_SCHEME_NOT_COMPLETE` messages are shown as sent because they name the grade or rule; curriculum Delete (backend has it) is not offered because the plan does not list it.
+- Existing code touched: `data/navigation.ts`, `utils/permissions.ts` (`academicResults`, `curriculums`), `routes/AppRoutes.jsx`, `components/navigation/TopNav.tsx`, `components/students/StudentsContent.tsx`, `services/knowledgeService.ts` (curriculum upload field, `getCurriculumDocuments`, `linkDocumentToCurriculum`), `components/ai/KnowledgeDocumentForm.tsx` (optional `curriculum` prop). New: `types/enrollmentPlanning.ts`, `utils/enrollmentPlanning.ts`, `services/academicResultService.ts`, `services/curriculumService.ts`, `components/planning/*` (11 files), `pages/planning/*` (5 files). No package was added.
+- Tests: new `tests/enrollment-planning.test.cjs` (8); 131 tests in all pass. `tsc --noEmit`, `eslint` and `vite build` pass in the cloud container; the pages were opened in Chrome with mocked API answers (no console errors). The live acceptance checks of section 7 against the development backend were not run.
+
 ## 2026-11-17 - Dynamic roles and permissions: menu, pages and buttons by permission; Roles & Permissions tab (spec 47)
 
 - Requested: Hsu: three roles (Super Admin = system admin, Admin = every permission, Academic Admin = academic management and student features, may see user management data but not change it); roles and permissions as data with CRUD, managed by Super Admin and Admin. Backend: spec file 63, decision D91 (backend folder).
@@ -680,3 +723,16 @@ Backend spec `44-enrollment-timetable-and-due-date.md` (decision D62, Flyway V47
 ### Validation
 
 - `tsc --noEmit`, `eslint src`, `vite build` and `node --test tests/*.cjs` (78 passed, with new due-date cases in `tests/timetable-utils.test.cjs`). Not clicked through in a browser.
+
+## 2026-12-25 - Restore deleted students
+
+Backend D107. Requested by Hsu.
+
+### Changes
+
+- **Students page:** new checkbox **Show deleted students (to restore)** next to Clear filters; it sends `deleted=true`. Deleted rows show **Restore** instead of Details, which opens a confirmation and calls `POST /students/{id}/restore`; the list and summary reload afterwards. The delete confirmation says a deleted student can be restored there.
+- **studentService:** `restoreStudent(id)`, `deleted` on student rows, message for `STUDENT_NOT_DELETED`.
+
+### Validation
+
+- `node --test tests/students.test.cjs` (8 passed, one new), `eslint` on the changed files, `vite build`. The admin-web container was rebuilt; the page was not clicked through.

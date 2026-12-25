@@ -45,6 +45,9 @@ export const PERMISSIONS = {
   knowledge: pair('KNOWLEDGE'),
   assistant: ['ASSISTANT_USE'],
   history: ['ASSISTANT_HISTORY_VIEW', 'ASSISTANT_FEEDBACK_MANAGE'],
+  // Spec 48: AI enrollment planning.
+  academicResults: pair('ACADEMIC_RESULT'),
+  curriculums: pair('CURRICULUM'),
 } as const
 
 // The role name shown under the user in the menu and the account panel.

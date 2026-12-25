@@ -24,6 +24,11 @@ const status = (value: unknown): ProcessingStatus => {
 }
 const scopeTypes: ScopeType[] = ['UNIVERSITY', 'DEPARTMENT', 'PROGRAM', 'CURRICULUM']
 
+const positiveId = (value: string) => {
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error('Invalid curriculum version ID.')
+  return Number(value)
+}
+
 export function knowledgePath(documentId: string) {
   if (!/^[1-9]\d*$/.test(documentId) || !Number.isSafeInteger(Number(documentId))) throw new Error('Invalid document ID.')
   return `/knowledge/documents/${documentId}`
@@ -123,21 +128,23 @@ function metadata(draft: KnowledgeDraft) {
   return { title: draft.title.trim(), categoryId: Number(draft.categoryId), academicYearLabel: year, description: draft.description.trim() }
 }
 
-/** POST /knowledge/documents/upload (multipart). Only the documented fields are sent; the server rejects others. */
-export function uploadFormData(draft: KnowledgeDraft, file: Blob & { name?: string }) {
+/** POST /knowledge/documents/upload (multipart). Only the documented fields are sent; the server rejects others.
+ * Spec 48: curriculumVersionId links the new document to a curriculum version (for its planning rules). */
+export function uploadFormData(draft: KnowledgeDraft, file: Blob & { name?: string }, curriculumVersionId?: string) {
   const fields = metadata(draft)
   const form = new FormData()
   form.append('title', fields.title)
   form.append('categoryId', String(fields.categoryId))
   form.append('academicYearLabel', fields.academicYearLabel)
   if (fields.description) form.append('description', fields.description)
+  if (curriculumVersionId) form.append('curriculumVersionId', String(positiveId(curriculumVersionId)))
   form.append('file', file, file.name)
   return form
 }
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } }
 
-export async function uploadKnowledgeDocument(draft: KnowledgeDraft, file: File, onProgress?: (percent: number) => void) {
-  const { data } = await apiClient.post('/knowledge/documents/upload', uploadFormData(draft, file), {
+export async function uploadKnowledgeDocument(draft: KnowledgeDraft, file: File, onProgress?: (percent: number) => void, curriculumVersionId?: string) {
+  const { data } = await apiClient.post('/knowledge/documents/upload', uploadFormData(draft, file, curriculumVersionId), {
     ...multipart, onUploadProgress: event => { if (onProgress && event.total) onProgress(Math.round(event.loaded / event.total * 100)) },
   })
   const body = object(data)
@@ -158,6 +165,33 @@ export function updatePayload(document: KnowledgeDocument, draft: KnowledgeDraft
 
 export async function updateKnowledgeDocument(document: KnowledgeDocument, draft: KnowledgeDraft) {
   const { data } = await apiClient.put(knowledgePath(document.id), updatePayload(document, draft))
+  return mapDocument(data)
+}
+
+// ---- Spec 48: curriculum documents for planning rules ----
+
+/** GET /knowledge/documents?curriculumVersionId= — the documents linked to one curriculum version (zero-based page). */
+export async function getCurriculumDocuments(curriculumVersionId: string, page: number, size: number, signal?: AbortSignal): Promise<DocumentPage> {
+  const params = { curriculumVersionId: positiveId(curriculumVersionId), page, size, sort: 'createdAt,desc' }
+  const { data } = await apiClient.get('/knowledge/documents', { params, signal })
+  const body = object(data)
+  if (!Array.isArray(body.content)) throw new Error('Unexpected knowledge response.')
+  return { rows: body.content.map(mapDocument), totalElements: count(body.totalElements), totalPages: count(body.totalPages) }
+}
+
+/** The full current metadata with a new scope: the curriculum version, and no program or department. */
+export function curriculumScopePayload(document: KnowledgeDocument, curriculumVersionId: string) {
+  return {
+    title: document.title, description: document.description || null, categoryId: document.category ? Number(document.category.id) : null,
+    academicYearLabel: document.academicYearLabel, curriculumVersionId: positiveId(curriculumVersionId), programId: null, departmentId: null,
+  }
+}
+
+/** Links a previously uploaded document: reads it first so the PUT carries its current metadata unchanged. */
+export async function linkDocumentToCurriculum(documentId: string, curriculumVersionId: string) {
+  const current = await getKnowledgeDocument(documentId)
+  if (!current.category) throw new Error('This document has no category. Edit it in the AI Knowledge Base first.')
+  const { data } = await apiClient.put(knowledgePath(documentId), curriculumScopePayload(current, curriculumVersionId))
   return mapDocument(data)
 }
 

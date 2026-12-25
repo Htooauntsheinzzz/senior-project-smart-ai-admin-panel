@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Activity, BarChart3, Bell, BookOpen, Bot, Building2, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings, Users } from 'lucide-react'
+import { Activity, BarChart3, Bell, BookOpen, Bot, Building2, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, Search, Settings, Users } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { announcements, classes } from '../../data/dashboard'
 import { useAuth } from '../../hooks/useAuth'
@@ -54,9 +54,13 @@ export default function TopNav({ onOpenNavigation, navigationOpen, navigationTri
   const isSections = pathname.startsWith('/admin/sections')
   const isEnrollments = pathname.startsWith('/admin/enrollments')
   const isAcademic = pathname.startsWith('/admin/faculties') || isDepartments || isPrograms || isCourses || isSections || isEnrollments
-  const PageIcon = isReports ? BarChart3 : isAi ? Bot : isSettings ? Settings : isCommunication ? Megaphone : isCampus ? Building2 : isAssignments || isExams ? Activity : isAcademic ? BookOpen : isTimetable ? CalendarDays : isStudents ? GraduationCap : isUserManagement ? Users : LayoutDashboard
-  const pageLabel = isReports ? 'Reports & Analytics' : isAi ? 'AI Management' : isSettings ? 'Settings' : isCommunication ? 'Communication' : isCampus ? 'Campus Management' : isAssignments || isExams ? 'Academic Activities' : isAcademic ? 'Academic Management' : isTimetable ? 'Timetable' : isStudents ? 'Students' : isUserManagement ? 'User Management' : 'Dashboard'
-  const pagePath = isNavigationRoutes ? '/admin/navigation-routes' : isCampusPlaces ? '/admin/campus-places' : isRooms ? '/admin/rooms' : isBuildings ? '/admin/buildings' : isCampusMap ? '/admin/campus-map' : isCampusSetup ? '/admin/campus-setup' : isExams ? '/admin/exams' : isAssignments ? '/admin/assignments' : isEnrollments ? '/admin/enrollments' : isSections ? '/admin/sections' : isCourses ? '/admin/courses' : isPrograms ? '/admin/programs' : isDepartments ? '/admin/departments' : isAcademic ? '/admin/faculties' : isAcademicTerms ? '/admin/academic-terms' : isTimetable ? '/admin/timetable' : isStudents ? '/admin/students' : isUserManagement ? '/admin/users' : '/admin/dashboard'
+  const isGradingSchemes = pathname.startsWith('/admin/grading-schemes')
+  const isCourseResults = pathname.startsWith('/admin/course-results')
+  const isCurriculums = pathname.startsWith('/admin/curriculums')
+  const isPlanning = isGradingSchemes || isCourseResults || isCurriculums
+  const PageIcon = isPlanning ? ListChecks : isReports ? BarChart3 : isAi ? Bot : isSettings ? Settings : isCommunication ? Megaphone : isCampus ? Building2 : isAssignments || isExams ? Activity : isAcademic ? BookOpen : isTimetable ? CalendarDays : isStudents ? GraduationCap : isUserManagement ? Users : LayoutDashboard
+  const pageLabel = isPlanning ? 'Enrollment Planning' : isReports ? 'Reports & Analytics' : isAi ? 'AI Management' : isSettings ? 'Settings' : isCommunication ? 'Communication' : isCampus ? 'Campus Management' : isAssignments || isExams ? 'Academic Activities' : isAcademic ? 'Academic Management' : isTimetable ? 'Timetable' : isStudents ? 'Students' : isUserManagement ? 'User Management' : 'Dashboard'
+  const pagePath = isGradingSchemes ? '/admin/grading-schemes' : isCourseResults ? '/admin/course-results' : isCurriculums ? '/admin/curriculums' : isNavigationRoutes ? '/admin/navigation-routes' : isCampusPlaces ? '/admin/campus-places' : isRooms ? '/admin/rooms' : isBuildings ? '/admin/buildings' : isCampusMap ? '/admin/campus-map' : isCampusSetup ? '/admin/campus-setup' : isExams ? '/admin/exams' : isAssignments ? '/admin/assignments' : isEnrollments ? '/admin/enrollments' : isSections ? '/admin/sections' : isCourses ? '/admin/courses' : isPrograms ? '/admin/programs' : isDepartments ? '/admin/departments' : isAcademic ? '/admin/faculties' : isAcademicTerms ? '/admin/academic-terms' : isTimetable ? '/admin/timetable' : isStudents ? '/admin/students' : isUserManagement ? '/admin/users' : '/admin/dashboard'
   const [open, setOpen] = useState<'search' | 'notifications' | 'account' | null>(null)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLElement>(null)

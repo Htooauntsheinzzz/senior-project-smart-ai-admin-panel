@@ -6,6 +6,10 @@ export type StudentRecord = {
   programId: number; programName: string; semesterId: number | null; semesterNameEn: string | null
   academicYear: number | null; enrollmentYear: number | null; accountStatus: string
   phoneNumber?: string | null; dateOfBirth?: string | null; forcePasswordChange?: boolean
+  // D98: the intake is set once; the current semester comes from the academic terms (see getAcademicStanding).
+  intakeSemesterId?: number | null; intakeSemesterNameEn?: string | null; academicStatus?: string; graduatedAt?: string | null
+  // Backend D106 restore: true on rows listed with the deleted=true filter.
+  deleted?: boolean
 }
 export type StudentDraft = Record<string, string>
 export type StudentPage = { content: StudentRecord[]; page: number; size: number; totalElements: number; totalPages: number }
@@ -79,6 +83,11 @@ export async function saveStudent(value: StudentDraft, studentId?: string) {
   else await apiClient.post('/students', payload)
 }
 export async function deleteStudent(value: string) { await apiClient.delete(studentPath(value)) }
+// Backend D106: brings back a soft-deleted student with its status, password, Google link and history.
+export async function restoreStudent(value: string) {
+  const { data } = await apiClient.post(`${studentPath(value)}/restore`)
+  return mapStudent(data)
+}
 export async function resetStudentPassword(value: string, draft: StudentDraft) { await apiClient.post(`${studentPath(value)}/reset-password`, passwordPayload(draft)) }
 export async function exportStudentRows(filters: Record<string, string>) {
   const rows: StudentRecord[] = []
@@ -107,6 +116,7 @@ export function studentError(error: unknown): string {
     INVALID_STUDENT_ACCOUNT_STATE: 'This account has an inconsistent registration state. Reload before proceeding.',
     PASSWORD_CONFIRMATION_MISMATCH: 'Passwords must match.',
     PASSWORD_POLICY_VIOLATION: 'Use at least 15 characters and at most 72 UTF-8 bytes, without NUL.',
+    STUDENT_NOT_DELETED: 'This student is not deleted. Reload the list.',
   }
   if ([400, 409].includes(status ?? 0) && messages[e.response?.data?.code ?? '']) return messages[e.response?.data?.code ?? '']
   if (status === 401) return 'Your session expired. Sign in again.'
@@ -115,4 +125,75 @@ export function studentError(error: unknown): string {
   if (status === 409) return 'The student code or email is already in use, or the record changed. Check the values and reload.'
   if (status === 400) return 'Check the student details, password policy, account status and academic placement. Pending students must register before activation or password reset.'
   return 'Unable to complete the student request. Please retry.'
+}
+
+// ---- Academic standing (D98): GET/PUT /students/{id}/academic-standing ----
+export const academicStatuses = ['STUDYING', 'GRADUATED'] as const
+export type AcademicStatus = typeof academicStatuses[number]
+export type StandingSemester = { id: number; academicYear: number | null; semesterNameEn: string | null; semesterNameTh: string | null }
+export type StudentCredits = {
+  status: string; earnedStatus: string | null; progressStatus: string | null
+  creditsEarned: number | null; creditsRemaining: number | null; verifiedTotalCredits: number | null; currentEnrolledCredits: number | null
+}
+export type StudentAcademicStanding = {
+  studentId: number; studentCode: string; programId: number | null; programName: string | null
+  intakeSemester: StandingSemester | null; currentSemester: StandingSemester | null
+  currentSemesterSource: string | null; calendarSource: string | null
+  academicYear: number | null; studyYear: number | null; yearsCalculated: boolean
+  academicStatus: AcademicStatus; graduatedAt: string | null; graduatedBy: number | null; credits: StudentCredits | null
+}
+const text = (v: unknown) => typeof v === 'string' ? v : null
+// Credits are BigDecimal on the server: a JSON number, or a string with some serializers.
+function decimal(v: unknown) {
+  if (v === null || v === undefined || v === '') return null
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN
+  if (!Number.isFinite(n)) throw new Error('Unexpected academic standing response.')
+  return n
+}
+function whole(v: unknown) {
+  if (v === null || v === undefined) return null
+  if (!Number.isSafeInteger(v)) throw new Error('Unexpected academic standing response.')
+  return Number(v)
+}
+function standingSemester(value: unknown): StandingSemester | null {
+  if (value === null || value === undefined) return null
+  const row = value as Record<string, unknown>
+  if (typeof row !== 'object' || !count(row.id) || row.id === 0) throw new Error('Unexpected academic standing response.')
+  return { id: Number(row.id), academicYear: whole(row.academicYear), semesterNameEn: text(row.semesterNameEn), semesterNameTh: text(row.semesterNameTh) }
+}
+function studentCredits(value: unknown): StudentCredits | null {
+  if (value === null || value === undefined) return null
+  const row = value as Record<string, unknown>
+  if (typeof row !== 'object' || typeof row.status !== 'string') throw new Error('Unexpected academic standing response.')
+  return {
+    status: row.status, earnedStatus: text(row.earnedStatus), progressStatus: text(row.progressStatus),
+    creditsEarned: decimal(row.creditsEarned), creditsRemaining: decimal(row.creditsRemaining),
+    verifiedTotalCredits: decimal(row.verifiedTotalCredits), currentEnrolledCredits: decimal(row.currentEnrolledCredits),
+  }
+}
+export function mapStanding(value: unknown): StudentAcademicStanding {
+  const row = value as Record<string, unknown>
+  if (!row || typeof row !== 'object' || !count(row.studentId) || row.studentId === 0 || !academicStatuses.includes(row.academicStatus as AcademicStatus)) throw new Error('Unexpected academic standing response.')
+  return {
+    studentId: Number(row.studentId), studentCode: text(row.studentCode) ?? '', programId: whole(row.programId), programName: text(row.programName),
+    intakeSemester: standingSemester(row.intakeSemester), currentSemester: standingSemester(row.currentSemester),
+    currentSemesterSource: text(row.currentSemesterSource), calendarSource: text(row.calendarSource),
+    academicYear: whole(row.academicYear), studyYear: whole(row.studyYear), yearsCalculated: row.yearsCalculated === true,
+    academicStatus: row.academicStatus as AcademicStatus, graduatedAt: text(row.graduatedAt), graduatedBy: whole(row.graduatedBy),
+    credits: studentCredits(row.credits),
+  }
+}
+/** The PUT replaces both values: send the intake that should stay when only the status changes, and the reverse. */
+export function standingPayload(intakeSemesterId: string | null, academicStatus: string) {
+  if (!academicStatuses.includes(academicStatus as AcademicStatus)) throw new Error('The academic status must be STUDYING or GRADUATED.')
+  return { intakeSemesterId: intakeSemesterId ? id(intakeSemesterId) : null, academicStatus }
+}
+export async function getAcademicStanding(studentId: string, signal?: AbortSignal) {
+  const { data } = await apiClient.get(`${studentPath(studentId)}/academic-standing`, { signal })
+  return mapStanding(data)
+}
+export async function updateAcademicStanding(studentId: string, intakeSemesterId: string | null, academicStatus: AcademicStatus) {
+  const path = `${studentPath(studentId)}/academic-standing`
+  const { data } = await apiClient.put(path, standingPayload(intakeSemesterId, academicStatus))
+  return mapStanding(data)
 }

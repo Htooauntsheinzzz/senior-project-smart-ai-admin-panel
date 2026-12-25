@@ -1,5 +1,5 @@
 import { PERMISSIONS, hasAnyPermission, type PermissionUser } from '../utils/permissions'
-import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, GraduationCap, LayoutDashboard, Megaphone, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, GraduationCap, LayoutDashboard, ListChecks, Megaphone, Settings, Users, type LucideIcon } from 'lucide-react'
 
 // Spec 47, section 4: `permissions` opens the entry (any one is enough); none
 // or an empty list means every signed-in admin.
@@ -23,6 +23,12 @@ export const navigation: NavigationItem[] = [
   { id: 'timetable', label: 'Timetable', icon: CalendarDays, children: [
     { id: 'class-timetable', label: 'Class Timetable', to: '/admin/timetable', permissions: PERMISSIONS.timetable },
     { id: 'academic-terms', label: 'Academic Terms', to: '/admin/academic-terms', permissions: PERMISSIONS.timetable },
+  ] },
+  // Spec 48: what the AI enrollment planner reads (grades, curricula and their planning rules).
+  { id: 'planning', label: 'Enrollment Planning', icon: ListChecks, children: [
+    { id: 'grading-schemes', label: 'Grading Schemes', to: '/admin/grading-schemes', permissions: PERMISSIONS.academicResults },
+    { id: 'course-results', label: 'Course Results', to: '/admin/course-results', permissions: PERMISSIONS.academicResults },
+    { id: 'curriculums', label: 'Curriculum Versions', to: '/admin/curriculums', permissions: PERMISSIONS.curriculums },
   ] },
   { id: 'activities', label: 'Academic Activities', icon: Activity, children: [
     { id: 'assignments', label: 'Assignments', to: '/admin/assignments', permissions: PERMISSIONS.activities },

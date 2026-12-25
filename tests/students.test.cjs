@@ -54,3 +54,50 @@ test('student feedback does not expose raw server exceptions or rejected passwor
   assert.match(s.studentError({ response: { status: 409, data: { code: 'STUDENT_EMAIL_ALREADY_EXISTS', message: 'secret' } } }), /email is already/)
   assert.doesNotMatch(s.studentError({ response: { status: 500, data: { message: 'secret' } } }), /secret/)
 })
+const standing = { studentId: 1, studentCode: 'S1', programId: 3, programName: 'Program', intakeSemester: { id: 7, academicYear: 2025, semesterNameEn: 'Semester 1/2025', semesterNameTh: null },
+  currentSemester: { id: 9, academicYear: 2026, semesterNameEn: 'Semester 1/2026', semesterNameTh: null }, currentSemesterSource: 'CALENDAR', calendarSource: 'TERM_IN_PROGRESS',
+  academicYear: 2026, studyYear: 2, yearsCalculated: true, academicStatus: 'STUDYING', graduatedAt: null, graduatedBy: null,
+  credits: { status: 'VERIFIED', creditsEarned: 36.5, earnedStatus: 'AVAILABLE', creditsRemaining: '95.5', verifiedTotalCredits: 132, currentEnrolledCredits: 18, progressStatus: 'IN_PROGRESS' } }
+test('academic standing: GET maps the response, credits may come as strings, a bad shape is rejected', async () => {
+  const h = harness()
+  h.respond(async () => ({ data: standing }))
+  const result = await h.s.getAcademicStanding('1')
+  assert.equal(h.calls[0].method, 'get'); assert.equal(h.calls[0].args[0], '/students/1/academic-standing')
+  assert.equal(result.intakeSemester.semesterNameEn, 'Semester 1/2025'); assert.equal(result.studyYear, 2)
+  assert.equal(result.credits.creditsRemaining, 95.5); assert.equal(result.credits.progressStatus, 'IN_PROGRESS')
+  h.respond(async () => ({ data: { ...standing, intakeSemester: null, currentSemester: null, credits: null, studyYear: null, yearsCalculated: false } }))
+  const empty = await h.s.getAcademicStanding('1')
+  assert.equal(empty.intakeSemester, null); assert.equal(empty.credits, null)
+  h.respond(async () => ({ data: { ...standing, academicStatus: 'LEFT' } }))
+  await assert.rejects(h.s.getAcademicStanding('1'), /Unexpected/)
+  await assert.rejects(h.s.getAcademicStanding('../1'))
+})
+test('academic standing: PUT always sends both the intake and the status', async () => {
+  const h = harness()
+  h.respond(async (_, body) => ({ data: { ...standing, intakeSemester: body.intakeSemesterId ? standing.intakeSemester : null, academicStatus: body.academicStatus, graduatedAt: body.academicStatus === 'GRADUATED' ? '2026-12-11T10:00:00Z' : null } }))
+  const graduated = await h.s.updateAcademicStanding('1', '7', 'GRADUATED')
+  assert.equal(h.calls[0].method, 'put'); assert.equal(h.calls[0].args[0], '/students/1/academic-standing')
+  assert.deepEqual(h.calls[0].args[1], { intakeSemesterId: 7, academicStatus: 'GRADUATED' })
+  assert.equal(graduated.graduatedAt, '2026-12-11T10:00:00Z')
+  await h.s.updateAcademicStanding('1', null, 'STUDYING')
+  assert.deepEqual(h.calls[1].args[1], { intakeSemesterId: null, academicStatus: 'STUDYING' })
+  await assert.rejects(h.s.updateAcademicStanding('1', '7', 'LEFT'))
+  await assert.rejects(h.s.updateAcademicStanding('1', '0', 'STUDYING'))
+  assert.equal(h.calls.length, 2, 'invalid values never write')
+})
+test('student rows keep the intake and academic status for the table', async () => {
+  const h = harness()
+  h.respond(async (_, config) => ({ data: { content: [{ ...row, intakeSemesterId: 7, intakeSemesterNameEn: 'Semester 1/2025', academicStatus: 'GRADUATED' }], page: config.params.page, size: config.params.size, totalElements: 1, totalPages: 1 } }))
+  const [student] = (await h.s.getStudents({})).content
+  assert.equal(student.intakeSemesterNameEn, 'Semester 1/2025'); assert.equal(student.academicStatus, 'GRADUATED')
+})
+test('restore posts to the restore route of a valid ID only and maps the student', async () => {
+  const { s, calls, respond } = harness()
+  await assert.rejects(s.restoreStudent('0'))
+  assert.equal(calls.length, 0)
+  respond(async () => ({ data: { ...row, accountStatus: 'INACTIVE' } }))
+  const restored = await s.restoreStudent('1')
+  assert.equal(calls[0].method, 'post'); assert.equal(calls[0].args[0], '/students/1/restore')
+  assert.equal(restored.accountStatus, 'INACTIVE')
+  assert.equal(s.studentError({ response: { status: 409, data: { code: 'STUDENT_NOT_DELETED' } } }), 'This student is not deleted. Reload the list.')
+})

@@ -27,9 +27,11 @@ function FilePicker({ id, file, onChange, error }: { id: string; file: File | nu
   </div>
 }
 
-export default function KnowledgeDocumentForm({ document, categories, categoryError, onRetryCategories, onClose, onSaved }: {
+export default function KnowledgeDocumentForm({ document, categories, categoryError, onRetryCategories, onClose, onSaved, curriculum }: {
   document?: KnowledgeDocument; categories: KnowledgeCategory[] | null; categoryError: string; onRetryCategories: () => void
-  onClose: () => void; onSaved: (title: string, operation: 'uploaded' | 'updated') => void
+  onClose: () => void; onSaved: (title: string, operation: 'uploaded' | 'updated', documentId?: string) => void
+  /** Spec 48: an upload from the planning rules page is linked to this curriculum version. */
+  curriculum?: { id: string; label: string }
 }) {
   const formId = useId()
   const [start] = useState<KnowledgeDraft>(() => document ? draftOf(document) : emptyDraft())
@@ -86,8 +88,8 @@ export default function KnowledgeDocumentForm({ document, categories, categoryEr
         const saved = await updateKnowledgeDocument(document, value)
         onSaved(saved.title, 'updated')
       } else {
-        const saved = await uploadKnowledgeDocument(value, file as File, setProgress)
-        onSaved(saved.title, 'uploaded')
+        const saved = await uploadKnowledgeDocument(value, file as File, setProgress, curriculum?.id)
+        onSaved(saved.title, 'uploaded', saved.id)
       }
     } catch (error) {
       const field = knowledgeErrorField(error)
@@ -144,7 +146,8 @@ export default function KnowledgeDocumentForm({ document, categories, categoryEr
           </Field>
         </fieldset>
       </form>
-      {!document && <p className="mt-4 text-[11px] leading-[16.5px] text-[#68728a]">The document is shared university-wide. After upload it goes through extraction, chunking and embedding; the AI Status column shows each step until it is Ready.</p>}
+      {!document && curriculum && <p className="mt-4 text-[11px] leading-[16.5px] text-[#68728a]">The document is linked to the curriculum version <strong className="text-[#17213c]">{curriculum.label}</strong>. After upload it goes through extraction, chunking and embedding before its planning rules can be imported.</p>}
+      {!document && !curriculum && <p className="mt-4 text-[11px] leading-[16.5px] text-[#68728a]">The document is shared university-wide. After upload it goes through extraction, chunking and embedding; the AI Status column shows each step until it is Ready.</p>}
     </Drawer>
     {discard && <Modal title="Discard changes?" onClose={() => setDiscard(false)}><p className="text-sm leading-6 text-[#68728a]">Your unsaved changes to this document will be lost.</p><div className="mt-6 flex justify-end gap-3"><button type="button" className="rounded-xl border border-[#e5e8f0] px-4 py-2 text-sm font-semibold focus-visible:outline-2" onClick={() => setDiscard(false)}>Keep editing</button><button type="button" className="rounded-xl bg-[#273238] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2" onClick={onClose}>Discard</button></div></Modal>}
   </>

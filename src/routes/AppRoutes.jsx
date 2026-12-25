@@ -41,6 +41,10 @@ import AiAssistantPage from '../pages/ai/AiAssistantPage'
 import ChatHistoryPage from '../pages/ai/ChatHistoryPage'
 import AiFeedbackPage from '../pages/ai/AiFeedbackPage'
 import ReportsPage from '../pages/reports/ReportsPage'
+import GradingSchemesPage from '../pages/planning/GradingSchemesPage'
+import CourseResultsPage from '../pages/planning/CourseResultsPage'
+import CurriculumsPage from '../pages/planning/CurriculumsPage'
+import PlanningRulesPage from '../pages/planning/PlanningRulesPage'
 
 function RootRedirect() {
   const { isAuthenticated, isAuthLoading } = useAuth()
@@ -111,6 +115,10 @@ export default function AppRoutes() {
           <Route path="programs" element={<ProgramsPage />} />
           <Route path="sections" element={<SectionsPage />} />
           <Route path="enrollments" element={<EnrollmentsPage />} />
+          <Route path="grading-schemes" element={<GradingSchemesPage />} />
+          <Route path="course-results" element={<CourseResultsPage />} />
+          <Route path="curriculums" element={<CurriculumsPage />} />
+          <Route path="curriculums/:id/planning" element={<PlanningRulesPage />} />
           <Route path="courses" element={<CoursesPage />}>
             <Route index element={<CoursesContent />} />
             <Route path="new" element={<AddCourseContent />} />
